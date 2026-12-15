@@ -14,12 +14,13 @@ class Panel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      decoration: BoxDecoration(
-        color: TL.surface,
-        border: Border.all(color: TL.border),
+    return Material(
+      color: TL.surface,
+      shape: RoundedRectangleBorder(
+        side: const BorderSide(color: TL.border),
         borderRadius: BorderRadius.circular(4),
       ),
+      clipBehavior: Clip.antiAlias,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

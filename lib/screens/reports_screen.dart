@@ -67,7 +67,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                   decoration: BoxDecoration(
                     color: TL.surface,
                     border: Border.all(color: TL.border),
-                    borderRadius: BorderRadius.circular(4),
+                    borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
                     children: [

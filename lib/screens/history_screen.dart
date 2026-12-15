@@ -81,8 +81,8 @@ class _HistoryScreenState extends State<HistoryScreen> {
                           : 'Backend not reachable. Start the backend and refresh.'))
               : SingleChildScrollView(
                   padding: const EdgeInsets.fromLTRB(20, 0, 20, 20),
-                  child: SizedBox(
-                    width: double.infinity,
+                  child: SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
                     child: DataTable(
                       columns: const [
                         DataColumn(label: Text('Timestamp (UTC)')),

@@ -6,15 +6,15 @@ class TL {
   TL._();
 
   // Surfaces
-  static const Color background = Color(0xFF141923);
-  static const Color surface = Color(0xFF1B222E);
-  static const Color surfaceAlt = Color(0xFF212A38);
-  static const Color border = Color(0xFF2E3947);
+  static const Color background = Color(0xFF0D1420);
+  static const Color surface = Color(0xFF162130);
+  static const Color surfaceAlt = Color(0xFF1D2B3C);
+  static const Color border = Color(0xFF304158);
 
   // Accent
-  static const Color accent = Color(0xFF4C8DFF);
+  static const Color accent = Color(0xFF4F91FF);
   static const Color accentDim = Color(0xFF2B4C77);
-  static const Color accentMuted = Color(0xFF7FA8E0);
+  static const Color accentMuted = Color(0xFF91B8F5);
 
   // Semantic risk
   static const Color critical = Color(0xFFE5484D);
@@ -25,8 +25,8 @@ class TL {
 
   // Text
   static const Color text = Color(0xFFE6EAF0);
-  static const Color textSecondary = Color(0xFFA9B3C2);
-  static const Color textMuted = Color(0xFF6E7A8A);
+  static const Color textSecondary = Color(0xFFB5C3D5);
+  static const Color textMuted = Color(0xFF94A3B8);
 
   static Color riskColor(String level) {
     switch (level) {
@@ -68,15 +68,15 @@ ThemeData buildTLTheme() {
       fillColor: TL.surfaceAlt,
       hintStyle: const TextStyle(color: TL.textMuted),
       border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(10),
         borderSide: const BorderSide(color: TL.border),
       ),
       enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(10),
         borderSide: const BorderSide(color: TL.border),
       ),
       focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(10),
         borderSide: const BorderSide(color: TL.accent, width: 1.4),
       ),
       contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
@@ -86,7 +86,7 @@ ThemeData buildTLTheme() {
         backgroundColor: TL.accent,
         foregroundColor: Colors.white,
         elevation: 0,
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
       ),
     ),
@@ -94,7 +94,7 @@ ThemeData buildTLTheme() {
       style: OutlinedButton.styleFrom(
         foregroundColor: TL.accentMuted,
         side: const BorderSide(color: TL.border),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(6)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
       ),
     ),
@@ -103,7 +103,7 @@ ThemeData buildTLTheme() {
       elevation: 0,
       margin: EdgeInsets.zero,
       shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.zero,
+        borderRadius: BorderRadius.all(Radius.circular(12)),
         side: BorderSide(color: TL.border),
       ),
     ),
@@ -115,7 +115,7 @@ ThemeData buildTLTheme() {
       selectedLabelTextStyle: TextStyle(
           color: TL.accent, fontSize: 12, fontWeight: FontWeight.w600),
       unselectedLabelTextStyle: TextStyle(color: TL.textMuted, fontSize: 12),
-      indicatorColor: Color(0x224C8DFF),
+      indicatorColor: Color(0x224F91FF),
     ),
     dataTableTheme: const DataTableThemeData(
       headingTextStyle: TextStyle(

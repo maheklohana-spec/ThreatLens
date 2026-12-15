@@ -96,7 +96,7 @@ class _BulkScreenState extends State<BulkScreen> {
                     ? 'Up to 10 indicators, no external requests.'
                     : 'Up to 4 indicators. Provider quotas still apply.'),
                 value: _demo,
-                onChanged: _busy ? null : (v) => setState(() => _demo = v),
+                onChanged: _busy ? null : (v) => setState(() { _demo = v; widget.state.setModeDemo(v); }),
               ),
               TextField(
                 controller: _input,
@@ -118,6 +118,7 @@ class _BulkScreenState extends State<BulkScreen> {
                     onPressed: _busy ? null : () {
                       setState(() {
                         _demo = true;
+                        widget.state.setModeDemo(true);
                         _input.text = '192.0.2.66\n203.0.113.10\n203.0.113.99';
                       });
                     },
@@ -130,6 +131,11 @@ class _BulkScreenState extends State<BulkScreen> {
                   ),
                 ],
               ),
+              if (!widget.state.backendUp)
+                const Padding(
+                  padding: EdgeInsets.only(top: 10),
+                  child: Text('Backend offline. Start FastAPI and use Reconnect backend.', style: TextStyle(color: TL.medium)),
+                ),
               if (_busy) ...[
                 const SizedBox(height: 12),
                 const LinearProgressIndicator(),

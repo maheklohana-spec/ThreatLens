@@ -36,6 +36,7 @@ Start with Demo mode and synthetic IP `192.0.2.66`. Live mode requires your own 
 - SQLite scan history, analysis detail and downloadable PDF reports (original HTML endpoint also retained).
 - Bulk Scan: up to 10 demo indicators or 4 live indicators, sequential processing, duplicate detection, per-item errors and stopping on provider rate limits.
 - Backend and Flutter automated tests.
+- Dark analyst dashboard with responsive navigation, recent activity, live/demo-separated risk distribution, and backend reconnect control.
 
 The score is a heuristic, not a calibrated probability or proof of safety. Full URL analysis, CI, Docker and deployment are not implemented in this restored version. This is a local single-user prototype; do not expose it publicly without authentication, access controls and rate limiting.
 

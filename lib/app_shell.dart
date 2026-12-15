@@ -11,7 +11,7 @@ import 'screens/reports_screen.dart';
 import 'services/api_service.dart';
 import 'state/app_state.dart';
 
-/// Main workstation shell: compact rail navigation across the five
+/// Main workstation shell: responsive navigation across the six
 /// implemented sections, plus a top status bar with backend/mode state.
 class AppShell extends StatefulWidget {
   const AppShell({super.key, this.apiBaseUrl, this.httpClient});
@@ -67,17 +67,33 @@ class _AppShellState extends State<AppShell> {
 
   @override
   Widget build(BuildContext context) {
+    final wide = MediaQuery.sizeOf(context).width >= 1250;
+    final compact = MediaQuery.sizeOf(context).width < 760;
     return Scaffold(
-      body: Column(
+      body: SafeArea(
+        child: Column(
         children: [
           _topBar(),
+          if (compact)
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+              child: DropdownButton<int>(
+                isExpanded: true,
+                value: _tab,
+                items: [for (var i = 0; i < _labels.length; i++)
+                  DropdownMenuItem(value: i, child: Text(_labels[i]))],
+                onChanged: (i) { if (i != null) setState(() => _tab = i); },
+              ),
+            ),
           Expanded(
             child: Row(
               children: [
-                NavigationRail(
+                if (!compact) NavigationRail(
                   selectedIndex: _tab,
                   onDestinationSelected: (i) => setState(() => _tab = i),
-                  labelType: NavigationRailLabelType.all,
+                  extended: wide,
+                  minExtendedWidth: 184,
+                  labelType: wide ? NavigationRailLabelType.none : NavigationRailLabelType.all,
                   minWidth: 64,
                   groupAlignment: -1,
                   destinations: [
@@ -88,53 +104,71 @@ class _AppShellState extends State<AppShell> {
                       ),
                   ],
                 ),
-                const VerticalDivider(
+                if (!compact) const VerticalDivider(
                     width: 1, thickness: 1, color: TL.border),
                 Expanded(
-                  child: _page(),
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 1600),
+                      child: _page(),
+                    ),
+                  ),
                 ),
               ],
             ),
           ),
         ],
+        ),
       ),
     );
   }
 
   Widget _topBar() {
     return Container(
-      height: 44,
-      padding: const EdgeInsets.symmetric(horizontal: 16),
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
       decoration: const BoxDecoration(
         color: TL.surface,
         border: Border(bottom: BorderSide(color: TL.border)),
       ),
-      child: Row(
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        runSpacing: 8,
         children: [
-          const Icon(Icons.security, size: 16, color: TL.accent),
-          const SizedBox(width: 8),
-          const Text(appTitle,
-              style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w700,
-                  letterSpacing: 0.5)),
-          const SizedBox(width: 16),
-          const VerticalDivider(
-              width: 1, thickness: 1, indent: 10, endIndent: 10, color: TL.border),
-          const SizedBox(width: 16),
-          const Spacer(),
-          _statusPill(
-            _state.backendUp ? 'Backend: connected' : 'Backend: offline',
-            _state.backendUp ? TL.low : TL.critical,
-            _state.backendUp ? null : 'Start: python -m uvicorn backend.main:app --host 127.0.0.1 --port 8000',
+          const Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.shield_outlined, size: 24, color: TL.accent),
+              SizedBox(width: 9),
+              Text(appTitle, style: TextStyle(fontSize: 19, fontWeight: FontWeight.w800)),
+            ],
           ),
-          const SizedBox(width: 8),
-          _statusPill(
-            _state.modeDemo ? 'DEMO MODE' : 'LIVE MODE',
-            _state.modeDemo ? TL.medium : TL.accent,
-            _state.modeDemo
-                ? 'Synthetic fixture data — not real intelligence'
-                : 'Live provider lookups',
+          Wrap(
+            spacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              _statusPill(
+                _state.backendUp ? 'Backend: connected' : 'Backend: offline',
+                _state.backendUp ? TL.low : TL.critical,
+                _state.backendUp ? null : 'Start the local FastAPI server, then refresh.',
+              ),
+              _statusPill(
+                _state.modeDemo ? 'DEMO MODE' : 'LIVE MODE',
+                _state.modeDemo ? TL.medium : TL.accent,
+                _state.modeDemo ? 'Synthetic fixture data' : 'Live provider lookups',
+              ),
+              IconButton(
+                tooltip: 'Reconnect backend',
+                icon: const Icon(Icons.refresh, size: 19),
+                onPressed: () async {
+                  await _state.refreshBackendStatus();
+                  await _state.refreshHistory();
+                },
+              ),
+            ],
           ),
         ],
       ),

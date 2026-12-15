@@ -18,7 +18,7 @@ class Panel extends StatelessWidget {
       color: TL.surface,
       shape: RoundedRectangleBorder(
         side: const BorderSide(color: TL.border),
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(12),
       ),
       clipBehavior: Clip.antiAlias,
       child: Column(
@@ -26,10 +26,10 @@ class Panel extends StatelessWidget {
         children: [
           Container(
             width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
             decoration: const BoxDecoration(
               border: Border(bottom: BorderSide(color: TL.border)),
-              borderRadius: BorderRadius.vertical(top: Radius.circular(4)),
+              borderRadius: BorderRadius.vertical(top: Radius.circular(12)),
             ),
             child: Row(
               children: [
@@ -37,7 +37,7 @@ class Panel extends StatelessWidget {
                   child: Text(
                     title.toUpperCase(),
                     style: const TextStyle(
-                      fontSize: 11,
+                      fontSize: 12,
                       fontWeight: FontWeight.w700,
                       letterSpacing: 0.8,
                       color: TL.textSecondary,
@@ -69,7 +69,7 @@ class RiskChip extends StatelessWidget {
           horizontal: compact ? 6 : 10, vertical: compact ? 1 : 3),
       decoration: BoxDecoration(
         color: c.withValues(alpha: 0.13),
-        borderRadius: BorderRadius.circular(3),
+        borderRadius: BorderRadius.circular(8),
         border: Border.all(color: c.withValues(alpha: 0.45)),
       ),
       child: Text(
@@ -101,7 +101,7 @@ class StatTile extends StatelessWidget {
       decoration: BoxDecoration(
         color: TL.surface,
         border: Border.all(color: TL.border),
-        borderRadius: BorderRadius.circular(4),
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

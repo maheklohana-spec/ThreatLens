@@ -16,8 +16,8 @@ class ScoreGauge extends StatelessWidget {
     final color = TL.riskColor(level);
     final display = score?.toString() ?? '—';
     return SizedBox(
-      width: 110,
-      height: 110,
+      width: 128,
+      height: 128,
       child: CustomPaint(
         painter: _GaugePainter(
           progress: (score ?? 0) / 100.0,
@@ -30,7 +30,7 @@ class ScoreGauge extends StatelessWidget {
             children: [
               Text(display,
                   style: TextStyle(
-                      fontSize: 26,
+                      fontSize: 32,
                       fontWeight: FontWeight.w600,
                       color: score == null ? TL.unknown : color,
                       height: 1)),
@@ -82,5 +82,5 @@ class _GaugePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_GaugePainter old) =>
-      old.progress != progress || old.color != color;
+      old.progress != progress || old.color != color || old.indeterminate != indeterminate;
 }

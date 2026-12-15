@@ -82,6 +82,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   }
 
   Future<void> _runScan() async {
+    if (_loading || !widget.state.backendUp) return;
     final value = _controller.text.trim();
     final validation = _validate(value);
     setState(() {
@@ -90,7 +91,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     });
     if (validation != null) return;
 
-    setState(() => _loading = true);
+    setState(() { _loading = true; _result = null; });
     try {
       final result = await widget.state.scan(value);
       if (mounted) setState(() => _result = result);
@@ -128,23 +129,9 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           const SizedBox(height: 16),
           _riskPanel(_result!),
           const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: _evidencePanel(_result!)),
-              const SizedBox(width: 16),
-              Expanded(child: _metadataPanel(_result!)),
-            ],
-          ),
+          _pair(_evidencePanel(_result!), _metadataPanel(_result!)),
           const SizedBox(height: 16),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(child: _dnaPanel(_result!)),
-              const SizedBox(width: 16),
-              Expanded(child: _actionsPanel(_result!)),
-            ],
-          ),
+          _pair(_dnaPanel(_result!), _actionsPanel(_result!)),
           const SizedBox(height: 16),
           _reportRow(_result!),
         ] else if (!_loading)
@@ -160,6 +147,14 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       ],
     );
   }
+
+  Widget _pair(Widget first, Widget second) => LayoutBuilder(
+    builder: (context, box) => box.maxWidth < 800
+        ? Column(crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [first, const SizedBox(height: 16), second])
+        : Row(crossAxisAlignment: CrossAxisAlignment.start,
+            children: [Expanded(child: first), const SizedBox(width: 16), Expanded(child: second)]),
+  );
 
   // -- 1) scan controls ------------------------------------------------
 
@@ -214,7 +209,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
         const Text('LIVE', style: TextStyle(fontSize: 10, color: TL.textMuted)),
         Switch(
           value: st.modeDemo,
-          onChanged: (v) {
+          onChanged: _loading ? null : (v) {
             st.setModeDemo(v);
             setState(() {});
           },
@@ -237,12 +232,15 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
       'complete': 'COMPLETE — all applicable providers responded',
       'partial': 'PARTIAL — only some evidence was usable',
       'unknown': 'UNKNOWN — no usable evidence; missing data is not safety',
-    }[r.analysisStatus]!;
+    }[r.analysisStatus] ?? 'UNKNOWN — unrecognized analysis status';
 
     return Panel(
       title: 'Analysis Status',
       padding: const EdgeInsets.all(12),
-      child: Row(
+      child: Wrap(
+        spacing: 12,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
         children: [
           Icon(
             r.analysisStatus == 'complete'
@@ -254,7 +252,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
             color: color,
           ),
           const SizedBox(width: 8),
-          Expanded(child: Text(label, style: const TextStyle(fontSize: 12))),
+          Text(label, style: const TextStyle(fontSize: 12)),
           const SizedBox(width: 12),
           Text('Mode: ${r.isDemo ? 'DEMO (synthetic data)' : 'LIVE'}',
               style: TextStyle(
@@ -300,7 +298,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
                   children: [
                     Text('${r.riskLevel} RISK',
                         style: TextStyle(
-                            fontSize: 16,
+                            fontSize: 20,
                             fontWeight: FontWeight.w700,
                             color: TL.riskColor(r.riskLevel))),
                     const SizedBox(height: 8),
@@ -330,7 +328,8 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   }
 
   Widget _scoringBreakdown(ThreatResult r) {
-    Widget cell(String label, String value, [Color? c]) => Expanded(
+    Widget cell(String label, String value, [Color? c]) => SizedBox(
+          width: 135,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -349,17 +348,16 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     final det = _m(r, 'detections');
     final eng = _m(r, 'total_engines');
     final rep = _m(r, 'report_count');
-    return Row(
+    return Wrap(
+      spacing: 20,
+      runSpacing: 14,
       children: [
         cell('VIRUSTOTAL', r.vtScore != null ? '${r.vtScore!.toStringAsFixed(1)}%' : 'N/A',
             r.vtScore != null ? TL.accentMuted : null),
-        const SizedBox(width: 24),
         cell('ABUSEIPDB',
             r.abuseScore != null ? '${r.abuseScore!.toStringAsFixed(0)}/100' : 'N/A',
             r.abuseScore != null ? TL.accentMuted : null),
-        const SizedBox(width: 24),
         cell('Detections', '${det ?? '—'} / ${eng ?? '—'}'),
-        const SizedBox(width: 24),
         cell('Abuse Reports', rep ?? '—'),
       ],
     );

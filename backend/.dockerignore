@@ -1,0 +1,6 @@
+# Allow only runtime source and dependencies in the build context.
+**
+!*.py
+!requirements.txt
+!Dockerfile
+!.dockerignore

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:http/http.dart' as http;
 
 import 'core/theme/app_theme.dart';
 import 'screens/analysis_screen.dart';
@@ -12,9 +13,10 @@ import 'state/app_state.dart';
 /// Main workstation shell: compact rail navigation across the five
 /// implemented sections, plus a top status bar with backend/mode state.
 class AppShell extends StatefulWidget {
-  const AppShell({super.key, this.apiBaseUrl});
+  const AppShell({super.key, this.apiBaseUrl, this.httpClient});
 
   final String? apiBaseUrl;
+  final http.Client? httpClient;
 
   @override
   State<AppShell> createState() => _AppShellState();
@@ -43,14 +45,19 @@ class _AppShellState extends State<AppShell> {
   void initState() {
     super.initState();
     _state = AppState(
-        api: widget.apiBaseUrl == null
-            ? null
-            : ApiService(baseUrl: widget.apiBaseUrl!));
+      api: ApiService(baseUrl: widget.apiBaseUrl, client: widget.httpClient),
+    );
+    _state.addListener(_onChange);
     _state.refreshBackendStatus().then((_) => _state.refreshHistory());
+  }
+
+  void _onChange() {
+    if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
+    _state.removeListener(_onChange);
     _state.dispose();
     super.dispose();
   }

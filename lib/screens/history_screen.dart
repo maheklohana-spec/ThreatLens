@@ -40,9 +40,9 @@ class _HistoryScreenState extends State<HistoryScreen> {
     try {
       await widget.state.refreshBackendStatus();
       await widget.state.refreshHistory();
-      setState(() => _error = '');
+      if (mounted) setState(() => _error = '');
     } catch (e) {
-      setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = e.toString());
     }
   }
 

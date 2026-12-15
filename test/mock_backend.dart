@@ -1,54 +1,43 @@
-import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
-/// Minimal in-process mock of the ThreatLens backend for widget tests.
+import 'package:http/http.dart' as http;
+import 'package:http/testing.dart';
+
+/// Deterministic in-memory backend; no sockets or real network in widget tests.
 class MockBackend {
-  MockBackend._(this.server);
+  MockBackend({this.analyzeResponse = '{}'}) {
+    client = MockClient(_handle);
+  }
 
-  final HttpServer server;
-  String analyzeResponse = '{}';
+  late final http.Client client;
+  String analyzeResponse;
   bool analyzeFails = false;
+  bool offline = false;
+  String get url => 'http://127.0.0.1:8000';
 
-  static Future<MockBackend> start({String analyzeResponse = '{}'}) async {
-    final server = await HttpServer.bind(InternetAddress.loopbackIPv4, 0);
-    final mock = MockBackend._(server)..analyzeResponse = analyzeResponse;
-    server.listen(mock._handle);
-    return mock;
-  }
+  static Future<MockBackend> start({String analyzeResponse = '{}'}) async =>
+      MockBackend(analyzeResponse: analyzeResponse);
 
-  String get url => 'http://127.0.0.1:${server.port}';
-
-  Future<void> _handle(HttpRequest req) async {
-    final res = req.response;
-    res.headers.contentType = ContentType.json;
-    switch (req.uri.path) {
+  Future<http.Response> _handle(http.Request req) async {
+    if (offline) return http.Response('{}', 503);
+    switch (req.url.path) {
       case '/health':
-        res.write('{"status": "ok"}');
-        break;
+        return http.Response('{"status":"ok"}', 200);
       case '/api/integrations/status':
-        res.write('{"virustotal": {"configured": false}, '
-            '"abuseipdb": {"configured": false}}');
-        break;
+        return http.Response('{"virustotal":{"configured":false},'
+            '"abuseipdb":{"configured":false}}', 200);
       case '/api/history':
-        res.write('{"scans": []}');
-        break;
+        return http.Response('{"scans":[]}', 200);
       case '/api/analyze':
-        if (analyzeFails) {
-          res.statusCode = 500;
-          res.write('{"detail": "Backend error (HTTP 500)"}');
-        } else {
-          res.write(analyzeResponse);
-        }
-        break;
+        return analyzeFails
+            ? http.Response('{"detail":"Backend error (HTTP 500)"}', 500)
+            : http.Response(analyzeResponse, 200);
       default:
-        res.statusCode = 404;
-        res.write('{}');
+        return http.Response('{}', 404);
     }
-    await res.close();
   }
 
-  Future<void> stop() => server.close();
+  Future<void> stop() async => client.close();
 }
 
 String scanBody(String indicator,

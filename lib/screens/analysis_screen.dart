@@ -93,13 +93,13 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
     setState(() => _loading = true);
     try {
       final result = await widget.state.scan(value);
-      setState(() => _result = result);
+      if (mounted) setState(() => _result = result);
     } on HttpException catch (e) {
-      setState(() => _error = e.message);
+      if (mounted) setState(() => _error = e.message);
     } on NetworkException catch (e) {
-      setState(() => _error = e.toString());
+      if (mounted) setState(() => _error = e.toString());
     } catch (e) {
-      setState(() => _error = 'Scan failed: $e');
+      if (mounted) setState(() => _error = 'Scan failed: $e');
     } finally {
       if (mounted) setState(() => _loading = false);
     }

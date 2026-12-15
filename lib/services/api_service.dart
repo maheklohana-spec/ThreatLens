@@ -8,7 +8,7 @@ import 'package:http/http.dart' as http;
 /// ThreatLens backend client. All provider lookups happen server-side;
 /// this client talks only to the local FastAPI backend.
 class ApiService {
-  ApiService({String? baseUrl})
+  ApiService({String? baseUrl, this.client})
       : baseUrl = baseUrl ??
             (kDebugMode
                 ? const String.fromEnvironment(
@@ -21,6 +21,15 @@ class ApiService {
                   ));
 
   final String baseUrl;
+  final http.Client? client;
+
+  Future<http.Response> _get(Uri uri) =>
+      client == null ? http.get(uri) : client!.get(uri);
+
+  Future<http.Response> _post(Uri uri, {required Map<String, String> headers, required String body}) =>
+      client == null
+          ? http.post(uri, headers: headers, body: body)
+          : client!.post(uri, headers: headers, body: body);
 
   Uri _u(String path, [Map<String, String>? q]) =>
       Uri.parse('$baseUrl$path').replace(queryParameters: q);
@@ -223,7 +232,7 @@ extension ApiOperations on ApiService {
 
   Future<bool> checkHealth() async {
     try {
-      final res = await http.get(_u('/health'))
+      final res = await _get(_u('/health'))
           .timeout(const Duration(seconds: 4));
       return res.statusCode == 200;
     } catch (_) {
@@ -233,7 +242,7 @@ extension ApiOperations on ApiService {
 
   Future<IntegrationInfo> fetchIntegrations() async {
     try {
-      final res = await http.get(_u('/api/integrations/status'))
+      final res = await _get(_u('/api/integrations/status'))
           .timeout(const Duration(seconds: 5));
       final j = _json(res);
       final vt = j['virustotal'] is Map ? j['virustotal'] as Map : const {};
@@ -251,8 +260,7 @@ extension ApiOperations on ApiService {
 
   Future<ThreatResult> analyze(String indicator, {String mode = 'live'}) async {
     try {
-      final res = await http
-          .post(
+      final res = await _post(
             _u('/api/analyze'),
             headers: {'Content-Type': 'application/json'},
             body: jsonEncode({'indicator': indicator, 'mode': mode}),
@@ -271,8 +279,7 @@ extension ApiOperations on ApiService {
 
   Future<List<HistoryEntry>> fetchHistory({int limit = 50}) async {
     try {
-      final res = await http
-          .get(_u('/api/history', {'limit': '$limit'}))
+      final res = await _get(_u('/api/history', {'limit': '$limit'}))
           .timeout(const Duration(seconds: 8));
       final j = _json(res);
       final scans = j['scans'];
@@ -290,7 +297,7 @@ extension ApiOperations on ApiService {
 
   Future<ThreatResult> fetchScan(int id) async {
     try {
-      final res = await http.get(_u('/api/history/$id'))
+      final res = await _get(_u('/api/history/$id'))
           .timeout(const Duration(seconds: 8));
       final j = _json(res);
       final result = j['result'];

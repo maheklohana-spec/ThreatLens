@@ -9,8 +9,11 @@ void main() {
       (tester) async {
     final backend = await MockBackend.start(
         analyzeResponse: scanBody('192.0.2.66', score: 89, risk: 'CRITICAL'));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 1200);
+    addTearDown(tester.view.reset);
     try {
-      await tester.pumpWidget(ThreatLensApp(apiBaseUrl: backend.url));
+      await tester.pumpWidget(ThreatLensApp(apiBaseUrl: backend.url, httpClient: backend.client));
       await tester.pumpAndSettle();
 
       // Navigate to Threat Analysis.
@@ -47,8 +50,11 @@ void main() {
     final backend = await MockBackend.start(
         analyzeResponse: scanBody('203.0.113.99',
             score: null, risk: 'UNKNOWN', status: 'unknown'));
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 1200);
+    addTearDown(tester.view.reset);
     try {
-      await tester.pumpWidget(ThreatLensApp(apiBaseUrl: backend.url));
+      await tester.pumpWidget(ThreatLensApp(apiBaseUrl: backend.url, httpClient: backend.client));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Threat Analysis').last);
       await tester.pumpAndSettle();
@@ -73,8 +79,11 @@ void main() {
       (tester) async {
     final backend = await MockBackend.start();
     backend.analyzeFails = true;
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 1200);
+    addTearDown(tester.view.reset);
     try {
-      await tester.pumpWidget(ThreatLensApp(apiBaseUrl: backend.url));
+      await tester.pumpWidget(ThreatLensApp(apiBaseUrl: backend.url, httpClient: backend.client));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Threat Analysis').last);
       await tester.pumpAndSettle();
@@ -96,8 +105,11 @@ void main() {
   testWidgets('invalid input shows a validation message',
       (tester) async {
     final backend = await MockBackend.start();
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(1440, 1200);
+    addTearDown(tester.view.reset);
     try {
-      await tester.pumpWidget(ThreatLensApp(apiBaseUrl: backend.url));
+      await tester.pumpWidget(ThreatLensApp(apiBaseUrl: backend.url, httpClient: backend.client));
       await tester.pumpAndSettle();
       await tester.tap(find.text('Threat Analysis').last);
       await tester.pumpAndSettle();

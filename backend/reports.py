@@ -1,9 +1,4 @@
-"""Report generation: a self-contained, printable HTML report per scan.
-
-A PDF library (reportlab/weasyprint) is deliberately not used to keep the
-dependency footprint minimal; the HTML report is print-to-PDF ready.
-The report always reflects the stored scan; nothing is hardcoded.
-"""
+"""HTML and PDF report generation from stored scan results."""
 from __future__ import annotations
 
 import html
@@ -151,3 +146,116 @@ def _risk_color(level: str | None) -> str:
         "MEDIUM": "#986f0b",
         "LOW": "#107c10",
     }.get(level or "", "#5a6674")
+
+
+def build_pdf_report(scan: dict[str, Any]) -> bytes:
+    """Create a paginated, searchable PDF without network access."""
+    from io import BytesIO
+    from reportlab.lib import colors
+    from reportlab.lib.pagesizes import A4
+    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.platypus import Paragraph, SimpleDocTemplate, Spacer
+
+    result = scan.get("result") or {}
+    mode = str(scan.get("mode") or "unknown").upper()
+    risk = str(scan.get("risk_level") or "UNKNOWN")
+    score = scan.get("threat_score")
+    buffer = BytesIO()
+    navy = colors.HexColor("#14263e")
+    muted = colors.HexColor("#475569")
+    doc = SimpleDocTemplate(
+        buffer, pagesize=A4, leftMargin=44, rightMargin=44,
+        topMargin=52, bottomMargin=46,
+        title="ThreatLens Threat Intelligence Report", author="ThreatLens",
+    )
+    styles = getSampleStyleSheet()
+    title = ParagraphStyle("TLTitle", parent=styles["Heading1"],
+                           fontSize=22, leading=27, textColor=navy, spaceAfter=10)
+    heading = ParagraphStyle("TLHeading", parent=styles["Heading2"],
+                             fontSize=13, leading=17, textColor=navy,
+                             spaceBefore=13, spaceAfter=5, keepWithNext=True)
+    body = ParagraphStyle("TLBody", parent=styles["BodyText"],
+                          fontSize=10, leading=14, textColor=navy,
+                          spaceAfter=5, splitLongWords=True)
+    verdict = ParagraphStyle("TLVerdict", parent=body,
+                             fontName="Helvetica-Bold", fontSize=14,
+                             leading=19, textColor=colors.HexColor(_risk_color(risk)))
+    banner = ParagraphStyle("TLBanner", parent=body,
+                            fontName="Helvetica-Bold", backColor=colors.HexColor("#fff1c2"),
+                            borderPadding=7, spaceBefore=6, spaceAfter=10)
+
+    def safe(value: Any) -> str:
+        text = str(value if value is not None else "N/A")
+        text = "".join(c if c.isprintable() or c in "\n\t" else " " for c in text)
+        return html.escape(text).replace("\n", "<br/>")
+
+    story = []
+
+    def add(value: Any, style=body):
+        story.append(Paragraph(safe(value), style))
+
+    def field(label: str, value: Any):
+        story.append(Paragraph(f"<b>{safe(label)}:</b> {safe(value)}", body))
+
+    def section(label: str):
+        add(label, heading)
+
+    add("ThreatLens", title)
+    add("THREAT INTELLIGENCE REPORT", heading)
+    field("Scan ID", scan.get("id"))
+    field("Analyzed at (UTC)", scan.get("analyzed_at"))
+    if mode == "DEMO":
+        add("DEMO MODE - synthetic fixture data. Not real intelligence; do not use for operational decisions.", banner)
+    field("Indicator", scan.get("indicator"))
+    field("Indicator type", scan.get("indicator_type"))
+    field("Mode", mode)
+    section("Risk assessment")
+    score_text = f"{score}/100" if score is not None else "N/A (UNKNOWN)"
+    add(f"{risk} | {score_text}", verdict)
+    field("Analysis status", scan.get("analysis_status"))
+    add(result.get("scoring_explanation") or "No scoring explanation recorded.")
+    section("Provider results")
+    for name, status in (result.get("provider_status") or {}).items():
+        field(name, status)
+    if result.get("provider_note"):
+        add(result["provider_note"])
+    section("Supporting evidence")
+    for item in result.get("evidence") or []:
+        field(str(item.get("source") or "Source"), item.get("detail"))
+    if not result.get("evidence"):
+        add("No usable evidence recorded.")
+    section("Indicator metadata")
+    meta = result.get("metadata") or {}
+    for label, key in (
+        ("Country", "country"), ("ISP / Owner", "isp"), ("ASN", "asn"),
+        ("VirusTotal detections", "detections"), ("Total engine verdicts", "total_engines"),
+        ("AbuseIPDB confidence", "abuse_confidence"), ("AbuseIPDB reports", "report_count"),
+    ):
+        field(label, meta.get(key))
+    field("Tags / labels", ", ".join(str(t) for t in meta.get("tags") or []) or None)
+    section("Threat DNA")
+    for item in result.get("threat_dna") or []:
+        field(str(item.get("label") or item.get("code") or "Classification"),
+              f"{item.get('status', 'Unknown')} | Basis: {item.get('basis') or 'N/A'}")
+    add("Not Observed means no supporting evidence in available data, not proof of absence.")
+    section("Recommended defensive actions")
+    for action in result.get("recommended_actions") or ["No recommendations available."]:
+        add(f"- {action}")
+    section("Known limitations")
+    for limitation in _LIMITATIONS:
+        add(f"- {limitation}")
+    story.append(Spacer(1, 6))
+
+    def decorate(canvas, page_doc):
+        width, height = A4
+        canvas.setFillColor(navy)
+        canvas.rect(0, height - 8, width, 8, fill=1, stroke=0)
+        canvas.setStrokeColor(colors.HexColor("#d7dce3"))
+        canvas.line(44, 36, width - 44, 36)
+        canvas.setFillColor(muted)
+        canvas.setFont("Helvetica", 9)
+        canvas.drawString(44, 23, "ThreatLens | " + ("DEMO - SYNTHETIC" if mode == "DEMO" else "Stored analysis"))
+        canvas.drawRightString(width - 44, 23, f"Page {page_doc.page}")
+
+    doc.build(story, onFirstPage=decorate, onLaterPages=decorate)
+    return buffer.getvalue()

@@ -15,7 +15,7 @@ import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import HTMLResponse, JSONResponse
+from fastapi.responses import HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel, Field
 
 load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
@@ -303,5 +303,21 @@ def report(scan_id: int) -> HTMLResponse:
         headers={
             "Content-Disposition":
                 f'attachment; filename="threatlens-report-{scan_id}.html"'
+        },
+    )
+
+
+@app.get("/api/reports/{scan_id}/pdf", response_class=Response,
+         responses={200: {"content": {"application/pdf": {}}}})
+def report_pdf(scan_id: int) -> Response:
+    scan = database.get_scan(scan_id)
+    if scan is None:
+        raise HTTPException(status_code=404, detail="Scan not found")
+    return Response(
+        content=reports.build_pdf_report(scan),
+        media_type="application/pdf",
+        headers={
+            "Content-Disposition": f'attachment; filename="threatlens-report-{scan_id}.pdf"',
+            "Cache-Control": "no-store",
         },
     )

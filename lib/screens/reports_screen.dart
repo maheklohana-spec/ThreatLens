@@ -46,8 +46,8 @@ class _ReportsScreenState extends State<ReportsScreen> {
             style: TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
         const SizedBox(height: 4),
         const Text(
-            'Each completed analysis has a downloadable HTML report '
-            '(printable to PDF) containing evidence, scoring methodology, '
+            'Each stored analysis has a downloadable PDF report '
+            'containing evidence, scoring methodology, '
             'recommended actions, and limitations.',
             style: TextStyle(fontSize: 12.5, color: TL.textSecondary)),
         const SizedBox(height: 16),
@@ -98,7 +98,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                       OutlinedButton.icon(
                         onPressed: () async {
                           final uri =
-                              widget.state.api.reportUri(s.id);
+                              widget.state.api.pdfReportUri(s.id);
                           try {
                             await launchUrl(uri,
                                 mode: LaunchMode.externalApplication);
@@ -113,7 +113,7 @@ class _ReportsScreenState extends State<ReportsScreen> {
                           }
                         },
                         icon: const Icon(Icons.download, size: 14),
-                        label: const Text('Download', style: TextStyle(fontSize: 12)),
+                        label: const Text('Download PDF', style: TextStyle(fontSize: 12)),
                       ),
                     ],
                   ),

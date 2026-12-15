@@ -253,6 +253,8 @@ class IntegrationInfo {
 extension ApiOperations on ApiService {
   Uri reportUri(int scanId) => Uri.parse('$baseUrl/api/reports/$scanId');
 
+  Uri pdfReportUri(int scanId) => Uri.parse('$baseUrl/api/reports/$scanId/pdf');
+
   Future<bool> checkHealth() async {
     try {
       final res = await _get(_u('/health'))

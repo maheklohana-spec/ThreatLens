@@ -635,7 +635,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
   // -- 7) report ---------------------------------------------------------
 
   Widget _reportRow(ThreatResult r) {
-    final uri = widget.state.api.reportUri(r.id ?? 0);
+    final uri = widget.state.api.pdfReportUri(r.id ?? 0);
     return Panel(
       title: 'Report',
       padding: const EdgeInsets.all(12),
@@ -645,7 +645,7 @@ class _AnalysisScreenState extends State<AnalysisScreen> {
           const SizedBox(width: 8),
           const Expanded(
             child: Text(
-                'Full analyst report with evidence, scoring, and limitations.',
+                'Download a PDF analyst report with evidence, scoring, and limitations.',
                 style: TextStyle(fontSize: 12, color: TL.textSecondary)),
           ),
           OutlinedButton.icon(

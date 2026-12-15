@@ -11,10 +11,10 @@ __pycache__/
 *.db-shm
 *.sqlite
 *.sqlite3
-recovery/
-ThreatLens-Recovery.zip
 .dart_tool/
-.flutter-plugins*
 build/
+.flutter-plugins*
 .idea/
 .vscode/
+*.iml
+recovery/

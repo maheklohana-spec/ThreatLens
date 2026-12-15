@@ -1,22 +1,43 @@
 # ThreatLens
 
-A defensive threat intelligence and risk-analysis project. This recovery branch reconstructs the backend from available source and retains the original repository history. The original Flutter source is in the separate recovery archive and still needs to be integrated.
+A Flutter and FastAPI local threat-intelligence dashboard for passive reputation analysis of public IPs, domain names and file hashes. It does not probe target systems or download suspicious files.
 
-## Backend (local development)
-From the repository root, using PowerShell and Python 3.10+:
+## Run locally on Windows
 
-    py -m venv .venv
-    .\.venv\Scripts\python.exe -m pip install -r requirements.txt
-    .\.venv\Scripts\python.exe -m pytest
-    .\.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+From the repository root, use two terminals.
 
-Open http://127.0.0.1:8000/docs for the interactive API.
-POST /scan with {"indicator":"192.0.2.42","demo":true} for explicitly synthetic data. GET /health is a health check; GET /history returns local scan history. POST /bulk accepts up to 10 indicators. Live scans require server-side API keys, documented in .env.example. Do not paste keys into Flutter or commit .env.
+Backend:
 
-Supports public IPs, domains and file hashes. Full URLs are not supported yet. The service queries fixed reputation provider endpoints; it does not connect to or execute anything at a target. Documentation IPs are demo-only. The original recovered count-based scoring algorithm is in backend/scoring.py; absent applicable evidence produces UNKNOWN, not a clean verdict. An incomplete IP scan has no combined score. Demo records are tagged and never represented as real observations.
+```cmd
+py -m venv .venv
+.venv\Scripts\python.exe -m pip install -r backend\requirements.txt
+.venv\Scripts\python.exe -m pytest backend\tests -q
+.venv\Scripts\python.exe -m uvicorn backend.main:app --host 127.0.0.1 --port 8000
+```
 
-## Recovery status
-- Removed tracked Windows virtual environment from the current tree without rewriting history. Recreate it locally.
-- Reconstructed validation, scoring, provider adapters, local SQLite history, demo mode and API tests.
-- Original Flutter widgets, frontend integration, reports, containerization and deployment remain to be completed. Do not use the legacy frontend API adapter with real credentials.
-- Local prototype only: no authentication or per-user history isolation yet; do not bind to a public interface.
+Frontend (web):
+
+```cmd
+flutter pub get
+flutter analyze
+flutter test
+flutter run -d chrome --web-port=8080
+```
+
+Interactive API docs: http://127.0.0.1:8000/docs
+
+Start with Demo mode and synthetic IP `192.0.2.66`. Live mode requires your own VirusTotal and AbuseIPDB credentials in `backend/.env` (copy `backend/.env.example`). Do not commit secrets, private scan history or virtual environments.
+
+## Features
+
+- Passive provider lookups, server-side credentials, bounded network timeouts.
+- Deterministic threat score: 60% VirusTotal detection ratio, 40% AbuseIPDB confidence when both sources are available; single available source is reweighted. Missing evidence yields UNKNOWN.
+- Threat DNA labels derived from available evidence, explicit synthetic demo mode.
+- SQLite scan history, analysis detail and downloadable printable HTML reports.
+- Backend and Flutter automated tests.
+
+The score is a heuristic, not a calibrated probability or proof of safety. Full URL analysis, actual PDF export, bulk analysis, CI, Docker and deployment are not implemented in this restored version. This is a local single-user prototype; do not expose it publicly without authentication, access controls and rate limiting.
+
+## Recovery
+
+The `recovered-local` branch preserves the original local source. Main now uses that source as the baseline, rather than the temporary reconstruction, with targeted fixes for live domain/hash analysis and AbuseIPDB requests. Existing SQLite files are not migrated or uploaded. The earlier reconstructed backend remains in Git history.

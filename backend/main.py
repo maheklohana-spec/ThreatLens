@@ -1,98 +1,256 @@
-"""ThreatLens local-development API."""
+"""ThreatLens FastAPI backend.
+
+Local dev server for the ThreatLens Flutter frontend. Binds to 127.0.0.1,
+CORS restricted to local dev origins, credentials server-side only.
+"""
 from __future__ import annotations
 
-import json
+import asyncio
 import os
-import sqlite3
-from contextlib import closing
+from contextlib import asynccontextmanager
 from datetime import datetime, timezone
+from typing import Any
 
 import httpx
 from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
-from pydantic import BaseModel, Field
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import HTMLResponse, JSONResponse
+from pydantic import BaseModel
 
-from .providers import abuseipdb, virustotal
-from .scoring import calculate_threat_score, classify_risk
-from .validation import InvalidIndicator, is_demo_ip, validate_indicator
+load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
 
-load_dotenv()
-app = FastAPI(title="ThreatLens", version="0.1.0")
+from . import database, demo_data, providers, reports, scoring
+from . import dna as dna_module
+from .validation import InvalidIndicator, validate_indicator
 
-class ScanRequest(BaseModel):
-    indicator: str = Field(min_length=1, max_length=300)
-    demo: bool = False
+DEV_ORIGINS = [
+    "http://localhost:8080",
+    "http://127.0.0.1:8080",
+    "http://localhost:5000",
+    "http://127.0.0.1:5000",
+    "http://localhost:3000",
+    "http://127.0.0.1:3000",
+]
 
-class BulkRequest(BaseModel):
-    indicators: list[str] = Field(min_length=1, max_length=10)
-    demo: bool = False
 
-def db():
-    connection = sqlite3.connect(os.getenv("THREATLENS_DB", "threatlens.db"), timeout=5)
-    connection.execute("CREATE TABLE IF NOT EXISTS threatlens_scans_v1 (id INTEGER PRIMARY KEY, created_at TEXT NOT NULL, result TEXT NOT NULL)")
-    return connection
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    database.init_db()
+    app.state.http = httpx.AsyncClient(follow_redirects=False)
+    yield
+    await app.state.http.aclose()
 
-def persist(result):
-    with closing(db()) as connection:
-        with connection:
-            cursor = connection.execute("INSERT INTO threatlens_scans_v1 (created_at, result) VALUES (?, ?)", (result["created_at"], json.dumps(result)))
-            return cursor.lastrowid
 
-def analyze(raw, demo):
-    try:
-        indicator = validate_indicator(raw)
-        if not demo and indicator.type == "ip" and is_demo_ip(indicator.value):
-            raise InvalidIndicator("Documentation IPs are demo-only.")
-    except InvalidIndicator as exc:
-        raise HTTPException(422, str(exc)) from exc
+app = FastAPI(title="ThreatLens API", version="1.0.0", lifespan=lifespan)
 
-    if demo:
-        vt = {"status": "ok", "malicious": 7, "suspicious": 2, "harmless": 45, "undetected": 12}
-        abuse = {"status": "ok", "confidence": 80} if indicator.type == "ip" else {"status": "not_applicable"}
-    else:
-        with httpx.Client(timeout=10.0, follow_redirects=False) as client:
-            vt = virustotal(client, indicator)
-            abuse = abuseipdb(client, indicator)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=DEV_ORIGINS,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type"],
+)
 
-    applicable = [vt] + ([abuse] if indicator.type == "ip" else [])
-    complete = all(source["status"] == "ok" for source in applicable)
-    available = any(source["status"] == "ok" for source in applicable)
-    score = None
-    if complete:
-        score = calculate_threat_score(vt["malicious"], vt["suspicious"], abuse.get("confidence", 0))
-        # For non-IP indicators only the 75-point VT component applies.
-        if indicator.type != "ip":
-            score = round(score / 75 * 100, 1)
-    result = {
-        "indicator": indicator.value, "type": indicator.type,
-        "demo": demo, "created_at": datetime.now(timezone.utc).isoformat(),
-        "status": "complete" if complete else "partial" if available else "unknown",
-        "score": score, "risk": classify_risk(score) if score is not None else "UNKNOWN",
-        "sources": {"virustotal": vt, "abuseipdb": abuse},
-    }
-    result["id"] = persist(result)
-    return result
+
+class AnalyzeRequest(BaseModel):
+    indicator: str
+    mode: str = "live"  # "live" | "demo"
+
 
 @app.get("/health")
-def health():
-    return {"status": "ok"}
+def health() -> dict[str, Any]:
+    return {"status": "ok", "service": "threatlens-backend"}
 
-@app.post("/scan")
-def scan(request: ScanRequest):
-    return analyze(request.indicator, request.demo)
 
-@app.post("/bulk")
-def bulk(request: BulkRequest):
-    results = []
-    for raw in request.indicators:
-        try:
-            results.append(analyze(raw, request.demo))
-        except HTTPException as exc:
-            results.append({"indicator": raw, "status": "invalid", "detail": exc.detail})
-    return {"results": results}
+@app.get("/api/integrations/status")
+async def integrations_status() -> dict[str, Any]:
+    return await providers.provider_status_public()
 
-@app.get("/history")
-def history():
-    with closing(db()) as connection:
-        rows = connection.execute("SELECT id, result FROM threatlens_scans_v1 ORDER BY id DESC LIMIT 100").fetchall()
-    return {"results": [{**json.loads(payload), "id": id_} for id_, payload in rows]}
+
+def _evidence_list(vt: providers.ProviderResult | None,
+                    abuse: providers.ProviderResult | None) -> list[dict[str, str]]:
+    ev: list[dict[str, str]] = []
+    if vt and vt.usable and vt.data:
+        ev.append({
+            "source": "VirusTotal",
+            "detail": (
+                f"{vt.data['detections']} of {vt.data['total_engines']} engine "
+                f"verdicts ({vt.data['malicious']} malicious, "
+                f"{vt.data['suspicious']} suspicious) flag this indicator."
+            ),
+        })
+        if vt.data.get("popular_threat_label"):
+            ev.append({
+                "source": "VirusTotal",
+                "detail": f"Popular threat label: {vt.data['popular_threat_label']}",
+            })
+        if vt.data.get("tags"):
+            ev.append({
+                "source": "VirusTotal",
+                "detail": f"Tags: {', '.join(vt.data['tags'])}",
+            })
+    if abuse and abuse.usable and abuse.data:
+        ev.append({
+            "source": "AbuseIPDB",
+            "detail": (
+                f"Abuse confidence {abuse.data['abuse_confidence']}/100 from "
+                f"{abuse.data['total_reports']} reports by "
+                f"{abuse.data['num_distinct_users']} distinct reporters."
+            ),
+        })
+        if abuse.data.get("usage_type"):
+            ev.append({
+                "source": "AbuseIPDB",
+                "detail": f"Usage type: {abuse.data['usage_type']}",
+            })
+    return ev
+
+
+def _metadata(vt: providers.ProviderResult | None,
+              abuse: providers.ProviderResult | None) -> dict[str, Any]:
+    md: dict[str, Any] = {
+        "country": None, "isp": None, "asn": None,
+        "detections": None, "total_engines": None,
+        "abuse_confidence": None, "report_count": None, "tags": [],
+    }
+    if vt and vt.usable and vt.data:
+        md["detections"] = vt.data["detections"]
+        md["total_engines"] = vt.data["total_engines"]
+        md["tags"] = list(vt.data.get("tags") or [])
+        if vt.data.get("popular_threat_label"):
+            md["tags"].append(vt.data["popular_threat_label"])
+        md["country"] = vt.data.get("country")
+        md["isp"] = vt.data.get("as_owner")
+        md["asn"] = vt.data.get("asn")
+    if abuse and abuse.usable and abuse.data:
+        md["abuse_confidence"] = abuse.data["abuse_confidence"]
+        md["report_count"] = abuse.data["total_reports"]
+        md["country"] = md["country"] or abuse.data.get("country_code")
+        md["isp"] = md["isp"] or abuse.data.get("isp")
+        if abuse.data.get("usage_type"):
+            md["tags"].append(f"usage: {abuse.data['usage_type']}")
+    return md
+
+
+def _abuse_not_applicable() -> providers.ProviderResult:
+    return providers.ProviderResult(
+        status="not_applicable", reason="AbuseIPDB handles IP addresses only"
+    )
+
+
+async def analyze_indicator(client: httpx.AsyncClient, indicator: str,
+                            itype: str, mode: str) -> dict[str, Any]:
+    if mode == "demo":
+        fixture = demo_data.demo_fixture(indicator, itype)
+        vt = fixture["virustotal"]
+        abuse = fixture["abuseipdb"] if itype == "ip" else _abuse_not_applicable()
+    else:
+        if itype == "ip":
+            vt, abuse = await asyncio.gather(
+                providers.virustotal_lookup(client, indicator, itype),
+                providers.abuseipdb_lookup(client, indicator),
+            )
+        else:
+            vt = await providers.virustotal_lookup(client, indicator, itype)
+            abuse = _abuse_not_applicable()
+
+    provider_status = {
+        "virustotal": vt.status if vt else "not_applicable",
+        "abuseipdb": abuse.status if abuse else "not_applicable",
+    }
+
+    vt_usable = bool(vt and vt.usable and vt.data)
+    abuse_usable = bool(
+        abuse and abuse.usable and abuse.data
+        and abuse.data.get("abuse_confidence") is not None
+    )
+
+    if mode == "demo":
+        provider_note = demo_data.DEMO_NOTE
+    else:
+        notes = []
+        for res, name in ((vt, "VirusTotal"), (abuse, "AbuseIPDB")):
+            if res and not res.usable and res.status != "not_applicable":
+                notes.append(f"{name}: {res.reason}")
+        provider_note = "; ".join(notes) or "All applicable providers responded."
+
+    scores = scoring.compute_scores(
+        vt.data if vt_usable else None,
+        abuse.data if abuse_usable else None,
+    )
+
+    result: dict[str, Any] = {
+        "indicator": indicator,
+        "indicator_type": itype,
+        "mode": mode,
+        "analysis_status": scores["analysis_status"],
+        "threat_score": scores["threat_score"],
+        "risk_level": scores["risk_level"],
+        "vt_score": scores["vt_score"],
+        "abuse_score": scores["abuse_score"],
+        "scoring_explanation": scores["explanation"],
+        "provider_status": provider_status,
+        "evidence": _evidence_list(vt, abuse),
+        "metadata": _metadata(vt, abuse),
+        "threat_dna": dna_module.build_dna(
+            vt.data if vt_usable else None,
+            abuse.data if abuse_usable else None,
+        ),
+        "recommended_actions": scoring.recommended_actions(scores["risk_level"], itype),
+        "analyzed_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "provider_note": provider_note,
+    }
+
+    scan_id = database.save_scan(result)
+    result["id"] = scan_id
+    return result
+
+
+@app.post("/api/analyze")
+async def analyze(req: AnalyzeRequest) -> JSONResponse:
+    mode = (req.mode or "live").strip().lower()
+    if mode not in ("live", "demo"):
+        raise HTTPException(status_code=400, detail="mode must be 'live' or 'demo'")
+    try:
+        v = validate_indicator(req.indicator)
+    except InvalidIndicator as exc:
+        raise HTTPException(status_code=400, detail=str(exc))
+
+    try:
+        result = await analyze_indicator(app.state.http, v.value, v.type, mode)
+    except HTTPException:
+        raise
+    except Exception:
+        # Provider layer already converts provider failures into partial
+        # results; anything reaching here is unexpected. Don't leak details.
+        raise HTTPException(status_code=502, detail="Analysis failed unexpectedly.")
+
+    return JSONResponse(result)
+
+
+@app.get("/api/history")
+def history(limit: int = 50) -> dict[str, Any]:
+    limit = max(1, min(limit, 200))
+    return {"scans": database.list_scans(limit)}
+
+
+@app.get("/api/history/{scan_id}")
+def history_detail(scan_id: int) -> dict[str, Any]:
+    scan = database.get_scan(scan_id)
+    if scan is None:
+        raise HTTPException(status_code=404, detail="Scan not found")
+    return scan
+
+
+@app.get("/api/reports/{scan_id}", response_class=HTMLResponse)
+def report(scan_id: int) -> HTMLResponse:
+    scan = database.get_scan(scan_id)
+    if scan is None:
+        raise HTTPException(status_code=404, detail="Scan not found")
+    return HTMLResponse(
+        content=reports.build_html_report(scan),
+        headers={
+            "Content-Disposition":
+                f'attachment; filename="threatlens-report-{scan_id}.html"'
+        },
+    )

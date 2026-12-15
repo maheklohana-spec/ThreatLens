@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:threatlens/main.dart';
+import 'package:threatlens/widgets/score_gauge.dart';
 
 import 'mock_backend.dart';
 
@@ -68,7 +69,14 @@ void main() {
 
       expect(find.textContaining('UNKNOWN'), findsWidgets);
       // The gauge shows a dash, not a fabricated zero.
-      expect(find.text('—'), findsOneWidget);
+      expect(
+        find.descendant(
+          of: find.byType(ScoreGauge),
+          matching: find.text('—'),
+        ),
+        findsOneWidget,
+      );
+      expect(tester.widget<ScoreGauge>(find.byType(ScoreGauge)).score, isNull);
       expect(find.textContaining('no usable evidence'), findsOneWidget);
     } finally {
       await backend.stop();

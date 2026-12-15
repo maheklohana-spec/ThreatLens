@@ -3,6 +3,7 @@ import 'package:http/http.dart' as http;
 
 import 'core/theme/app_theme.dart';
 import 'screens/analysis_screen.dart';
+import 'screens/bulk_screen.dart';
 import 'screens/history_screen.dart';
 import 'screens/integrations_screen.dart';
 import 'screens/overview_screen.dart';
@@ -32,6 +33,7 @@ class _AppShellState extends State<AppShell> {
     'Scan History',
     'Reports',
     'Integrations',
+    'Bulk Scan',
   ];
   static const _icons = [
     Icons.space_dashboard_outlined,
@@ -39,6 +41,7 @@ class _AppShellState extends State<AppShell> {
     Icons.history,
     Icons.description_outlined,
     Icons.extension_outlined,
+    Icons.playlist_add_check,
   ];
 
   @override
@@ -183,6 +186,8 @@ class _AppShellState extends State<AppShell> {
         return ReportsScreen(state: _state);
       case 4:
         return IntegrationsScreen(state: _state);
+      case 5:
+        return BulkScreen(state: _state, onOpenResult: () => setState(() => _tab = 1));
       default:
         return const SizedBox.shrink();
     }

@@ -214,6 +214,29 @@ class HistoryEntry {
       );
 }
 
+class BulkResult {
+  const BulkResult({
+    required this.indicator,
+    required this.status,
+    this.result,
+    this.detail,
+  });
+
+  final String indicator;
+  final String status;
+  final ThreatResult? result;
+  final String? detail;
+
+  factory BulkResult.fromJson(Map<String, dynamic> j) => BulkResult(
+        indicator: _s(j['indicator']),
+        status: _s(j['status'], 'error'),
+        result: j['result'] is Map<String, dynamic>
+            ? ThreatResult.fromJson(j['result'] as Map<String, dynamic>)
+            : null,
+        detail: j['detail']?.toString(),
+      );
+}
+
 class IntegrationInfo {
   const IntegrationInfo({
     required this.vtConfigured,
@@ -273,6 +296,31 @@ extension ApiOperations on ApiService {
       if (e is http.ClientException || e is TimeoutException) {
         throw NetworkException(e.toString());
       }
+      throw NetworkException(e.toString());
+    }
+  }
+
+  Future<List<BulkResult>> analyzeBulk(List<String> indicators,
+      {String mode = 'demo'}) async {
+    try {
+      final res = await _post(
+        _u('/api/analyze/bulk'),
+        headers: {'Content-Type': 'application/json'},
+        body: jsonEncode({'indicators': indicators, 'mode': mode}),
+      ).timeout(const Duration(seconds: 150));
+      final rows = _json(res)['results'];
+      if (rows is! List) {
+        throw const HttpException('Backend returned invalid batch results');
+      }
+      return rows.map((row) {
+        if (row is! Map<String, dynamic>) {
+          throw const HttpException('Backend returned invalid batch item');
+        }
+        return BulkResult.fromJson(row);
+      }).toList();
+    } on HttpException {
+      rethrow;
+    } catch (e) {
       throw NetworkException(e.toString());
     }
   }

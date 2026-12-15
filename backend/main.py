@@ -16,7 +16,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import HTMLResponse, JSONResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 load_dotenv(os.path.join(os.path.dirname(__file__), ".env"))
 
@@ -55,6 +55,11 @@ app.add_middleware(
 class AnalyzeRequest(BaseModel):
     indicator: str
     mode: str = "live"  # "live" | "demo"
+
+
+class BulkAnalyzeRequest(BaseModel):
+    indicators: list[str] = Field(min_length=1, max_length=10)
+    mode: str = "demo"
 
 
 @app.get("/health")
@@ -226,6 +231,52 @@ async def analyze(req: AnalyzeRequest) -> JSONResponse:
         raise HTTPException(status_code=502, detail="Analysis failed unexpectedly.")
 
     return JSONResponse(result)
+
+
+@app.post("/api/analyze/bulk")
+async def analyze_bulk(req: BulkAnalyzeRequest) -> dict[str, Any]:
+    """Process a bounded batch sequentially. Stop on provider rate limits."""
+    mode = req.mode.strip().lower()
+    if mode not in ("live", "demo"):
+        raise HTTPException(400, "mode must be 'live' or 'demo'")
+    if mode == "live" and len(req.indicators) > 4:
+        raise HTTPException(400, "Live batches are limited to 4 indicators.")
+    results: list[dict[str, Any]] = []
+    seen: set[tuple[str, str]] = set()
+    rate_limited = False
+    for raw in req.indicators:
+        item: dict[str, Any] = {"indicator": raw[:300]}
+        if rate_limited:
+            results.append({**item, "status": "skipped",
+                            "detail": "Provider rate limit reached; retry later."})
+            continue
+        try:
+            v = validate_indicator(raw)
+        except InvalidIndicator as exc:
+            results.append({**item, "status": "invalid", "detail": str(exc)})
+            continue
+        key = (v.type, v.value)
+        if key in seen:
+            results.append({**item, "status": "duplicate",
+                            "detail": "Already included in this batch."})
+            continue
+        seen.add(key)
+        try:
+            # Bound total time per indicator, including provider operations.
+            result = await asyncio.wait_for(
+                analyze_indicator(app.state.http, v.value, v.type, mode),
+                timeout=30,
+            )
+        except asyncio.TimeoutError:
+            results.append({**item, "status": "error", "detail": "Analysis timed out."})
+            continue
+        except Exception:
+            results.append({**item, "status": "error", "detail": "Analysis failed unexpectedly."})
+            continue
+        results.append({**item, "status": "analyzed", "result": result})
+        if mode == "live" and "error:rate_limited" in result["provider_status"].values():
+            rate_limited = True
+    return {"mode": mode, "results": results, "rate_limited": rate_limited}
 
 
 @app.get("/api/history")

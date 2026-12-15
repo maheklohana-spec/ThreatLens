@@ -21,7 +21,8 @@ void main() {
       'Threat Analysis',
       'Scan History',
       'Reports',
-      'Integrations'
+      'Integrations',
+      'Bulk Scan'
     ]) {
       await tester.tap(find.text(label).last);
       await tester.pumpAndSettle();

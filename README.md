@@ -34,9 +34,10 @@ Start with Demo mode and synthetic IP `192.0.2.66`. Live mode requires your own 
 - Deterministic threat score: 60% VirusTotal detection ratio, 40% AbuseIPDB confidence when both sources are available; single available source is reweighted. Missing evidence yields UNKNOWN.
 - Threat DNA labels derived from available evidence, explicit synthetic demo mode.
 - SQLite scan history, analysis detail and downloadable printable HTML reports.
+- Bulk Scan: up to 10 demo indicators or 4 live indicators, sequential processing, duplicate detection, per-item errors and stopping on provider rate limits.
 - Backend and Flutter automated tests.
 
-The score is a heuristic, not a calibrated probability or proof of safety. Full URL analysis, actual PDF export, bulk analysis, CI, Docker and deployment are not implemented in this restored version. This is a local single-user prototype; do not expose it publicly without authentication, access controls and rate limiting.
+The score is a heuristic, not a calibrated probability or proof of safety. Full URL analysis, actual PDF export, CI, Docker and deployment are not implemented in this restored version. This is a local single-user prototype; do not expose it publicly without authentication, access controls and rate limiting.
 
 ## Recovery
 
